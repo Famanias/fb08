@@ -8,4 +8,5 @@ coverage/
 *.tsbuildinfo
 supabase/.temp/
 .vercel
+.netlify
 .superpowers/

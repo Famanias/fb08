@@ -1,6 +1,7 @@
 import type { PaymentDeps, StoredOrder } from './contracts';
 import type { CheckoutLaunch } from '../../../features/marketplace/payments/types';
 import { MarketplaceError, validUuid } from '../../../features/marketplace/validation';
+import { resolveClientIp } from '../client-ip';
 import { jsonResponse, readCookieValue } from '../route-helpers';
 import { createPaymentDeps } from './dependencies';
 import { refreshKnownAccount } from './connect-handlers';
@@ -25,8 +26,7 @@ function unavailable(): never { throw new MarketplaceError('Payments unavailable
 function secure(deps: PaymentDeps) { return new URL(deps.context.origin).protocol === 'https:'; }
 function buyerToken(req: Request, deps: PaymentDeps) { return readCookieValue(req, capabilityCookieName('buyer', secure(deps))); }
 async function rate(req: Request, deps: PaymentDeps, action: string) {
-  // Only the trusted deployment proxy may supply a client IP; local callers share a budget.
-  const ip = process.env.VERCEL ? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown' : 'local';
+  const ip = resolveClientIp(req);
   const actor = proofHash('browser', JSON.stringify(['ip', deps.context.tenant, ip]), deps.secret);
   if (!await deps.store.consumeRate(actor, action, 20)) throw new MarketplaceError('Too many attempts.', 429);
 }
