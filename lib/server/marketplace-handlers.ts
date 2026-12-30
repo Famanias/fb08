@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { MarketplaceError, parseFilters, validateInquiry, validateListing, validUuid } from '@/features/marketplace/validation';
 import { createMarketplaceStore, type MarketplaceStore, type SandboxListingOwner } from './marketplace-store';
 import { prepareImage } from './marketplace-image';
+import { resolveClientIp } from './client-ip';
 import { getAuthenticatedUser, jsonResponse } from './route-helpers';
 
 type Deps = {
@@ -32,9 +33,7 @@ function secretFor(deps: Deps) {
   return secret;
 }
 async function rateLimit(req: Request, store: MarketplaceStore, action: string, secret: string) {
-  // Vercel overwrites x-forwarded-for with the connecting address. Locally all
-  // callers share one budget rather than trusting caller-supplied headers.
-  const ip = process.env.VERCEL ? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown' : 'local';
+  const ip = resolveClientIp(req);
   if (!await store.consumeRate(hash(ip, secret), action, action === 'listing' ? 10 : 30)) throw new MarketplaceError('Too many submissions. Please try again in an hour.', 429);
 }
 async function boundedBody(req: Request, max: number): Promise<Uint8Array> {
